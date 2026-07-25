@@ -1,0 +1,1221 @@
+<html lang="zh-CN"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>座位查询系统 - 长三角（安徽）资本市场学院</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f0f2f5;
+    color: #333;
+    min-height: 100vh;
+  }
+
+  .header {
+    background: linear-gradient(135deg, #1a73e8, #1557b0);
+    color: #fff;
+    padding: 20px 24px 14px;
+    text-align: center;
+  }
+
+  .header h1 {
+    font-size: 38px;
+    font-weight: 700;
+    letter-spacing: 2px;
+  }
+
+  .header .subtitle {
+    font-size: 15px;
+    opacity: 0.9;
+    margin-top: 8px;
+    position: relative;
+    display: inline-block;
+  }
+
+  .header .subtitle::before,
+  .header .subtitle::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 40px;
+    height: 1.5px;
+    background: rgba(255,255,255,0.5);
+  }
+
+  .header .subtitle::before { right: calc(100% + 16px); }
+  .header .subtitle::after { left: calc(100% + 16px); }
+
+  /* Tab Navigation */
+  .tab-nav {
+    display: flex;
+    background: #fff;
+    border-bottom: 1px solid #e0e0e0;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .tab-btn {
+    flex: 1;
+    padding: 14px 0;
+    border: none;
+    background: none;
+    font-size: 15px;
+    font-weight: 500;
+    color: #888;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    text-align: center;
+  }
+
+  .tab-btn:hover { color: #555; }
+
+  .tab-btn.active {
+    color: #1a73e8;
+    font-weight: 600;
+  }
+
+  .tab-btn.active::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 20%;
+    width: 60%;
+    height: 3px;
+    background: #1a73e8;
+    border-radius: 3px 3px 0 0;
+  }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .sync-tip {
+    margin-top: 12px;
+    padding: 12px 16px;
+    background: #fff8e1;
+    border: 1px solid #ffe082;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #856404;
+    line-height: 1.6;
+  }
+
+  .sync-tip a {
+    color: #1a73e8;
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px 16px;
+  }
+
+  /* === Query View Styles === */
+  .search-section {
+    background: #fff;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    margin-bottom: 20px;
+  }
+
+  .search-input-wrap {
+    position: relative;
+  }
+
+  .search-input-wrap svg {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #999;
+  }
+
+  #searchInput {
+    width: 100%;
+    padding: 13px 14px 13px 42px;
+    border: 2px solid #e0e0e0;
+    border-radius: 10px;
+    font-size: 16px;
+    outline: none;
+    transition: border-color 0.25s;
+  }
+
+  #searchInput:focus { border-color: #1a73e8; }
+  #searchInput::placeholder { color: #aaa; }
+
+  .search-stats {
+    font-size: 13px;
+    color: #888;
+    margin-top: 10px;
+  }
+
+  .result-section {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    margin-bottom: 20px;
+    min-height: 80px;
+  }
+
+  .result-empty {
+    text-align: center;
+    color: #999;
+    padding: 20px 0;
+    font-size: 15px;
+  }
+
+  .result-empty .icon-big {
+    font-size: 48px;
+    margin-bottom: 10px;
+    opacity: 0.4;
+  }
+
+  .result-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #555;
+    margin-bottom: 12px;
+  }
+
+  .result-list { list-style: none; }
+
+  .result-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    cursor: pointer;
+    transition: background 0.15s;
+    border: 1px solid transparent;
+  }
+
+  .result-item:hover { background: #f5f8ff; border-color: #d0e0ff; }
+  .result-item.active { background: #e8f0fe; border-color: #1a73e8; }
+
+  .result-name {
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .result-name mark {
+    background: #fff3b0;
+    color: #333;
+    padding: 0 2px;
+    border-radius: 2px;
+  }
+
+  .result-pos {
+    font-size: 13px;
+    color: #1a73e8;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .result-pos .badge {
+    display: inline-block;
+    background: #e8f0fe;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+  }
+
+  .map-section {
+    background: #fff;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    overflow-x: auto;
+  }
+
+  .map-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #555;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .map-title .map-legend {
+    font-size: 12px;
+    font-weight: 400;
+    color: #999;
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .map-legend-item { display: flex; align-items: center; gap: 4px; }
+  .legend-dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+  .legend-dot.highlight { background: #ff6b6b; }
+  .legend-dot.normal { background: #e8f0fe; border: 1px solid #c5d9f5; }
+
+  .seat-grid {
+    display: grid;
+    gap: 3px;
+    font-size: 12px;
+  }
+
+  .seat-grid .corner {
+    font-weight: 600;
+    color: #888;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+
+  .seat-grid .col-header {
+    background: #f0f4ff;
+    color: #555;
+    font-weight: 600;
+    text-align: center;
+    padding: 6px 2px;
+    border-radius: 4px;
+    font-size: 11px;
+  }
+
+  .seat-grid .row-header {
+    background: #f0f4ff;
+    color: #555;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    font-size: 11px;
+  }
+
+  .seat-cell {
+    background: #f8faff;
+    border: 1px solid #e8ecf2;
+    border-radius: 4px;
+    padding: 5px 3px;
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.3;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    cursor: default;
+    word-break: break-all;
+  }
+
+  .seat-cell:hover { background: #eef3ff; border-color: #b8cef0; }
+  .seat-cell.empty { background: #fafafa; border-color: #f0f0f0; }
+
+  .seat-cell.highlight {
+    background: #ff6b6b !important;
+    color: #fff !important;
+    border-color: #e05555 !important;
+    font-weight: 600;
+    transform: scale(1.03);
+    box-shadow: 0 2px 8px rgba(255, 107, 107, 0.4);
+    z-index: 2;
+    position: relative;
+  }
+
+  /* === Admin View Styles === */
+  .admin-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    margin-bottom: 20px;
+  }
+
+  .admin-card-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    color: #444;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .admin-card-title .badge {
+    display: inline-block;
+    background: #e8f0fe;
+    color: #1a73e8;
+    font-size: 12px;
+    padding: 1px 10px;
+    border-radius: 12px;
+    font-weight: 400;
+  }
+
+  .upload-zone {
+    border: 2px dashed #ccc;
+    border-radius: 10px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    background: #fafcff;
+  }
+
+  .upload-zone:hover { border-color: #1a73e8; background: #f0f6ff; }
+  .upload-zone.dragover { border-color: #1a73e8; background: #e8f0fe; }
+  .upload-zone .icon { font-size: 40px; margin-bottom: 10px; opacity: 0.5; }
+  .upload-zone p { color: #888; font-size: 14px; }
+  .upload-zone .hint { font-size: 12px; color: #aaa; margin-top: 6px; }
+  #fileInput { display: none; }
+
+  .file-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #f5f8ff;
+    border: 1px solid #d0e0ff;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-top: 12px;
+  }
+
+  .file-info .filename { font-weight: 500; font-size: 14px; }
+  .file-info .file-detail { font-size: 12px; color: #888; margin-top: 2px; }
+  .file-info .remove-btn {
+    background: none; border: 1px solid #ddd; border-radius: 6px;
+    padding: 4px 12px; cursor: pointer; font-size: 13px; color: #999;
+  }
+  .file-info .remove-btn:hover { border-color: #e05555; color: #e05555; }
+
+  .preview-wrap { overflow-x: auto; }
+
+  .preview-table {
+    border-collapse: collapse;
+    font-size: 12px;
+    width: 100%;
+    min-width: 600px;
+  }
+
+  .preview-table th {
+    background: #f0f4ff; color: #555; font-weight: 600;
+    padding: 8px 10px; border: 1px solid #e0e5ec; text-align: center; white-space: nowrap;
+  }
+
+  .preview-table td {
+    padding: 6px 8px; border: 1px solid #e8ecf2; text-align: center;
+    max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  .preview-table td:first-child { background: #f8faff; font-weight: 500; color: #666; }
+  .preview-table tr:hover td { background: #fafbff; }
+  .preview-table .empty-cell { color: #ccc; }
+
+  .status-bar {
+    display: flex; gap: 24px; flex-wrap: wrap; padding: 8px 0;
+  }
+
+  .status-item { font-size: 13px; color: #666; }
+  .status-item strong { color: #333; }
+
+  .status-dot {
+    display: inline-block; width: 8px; height: 8px;
+    border-radius: 50%; margin-right: 6px;
+  }
+  .status-dot.ready { background: #0f9d58; }
+  .status-dot.empty { background: #ccc; }
+
+  .actions {
+    display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px;
+  }
+
+  .btn {
+    padding: 10px 24px; border: none; border-radius: 8px;
+    font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s;
+  }
+
+  .btn-primary { background: #1a73e8; color: #fff; }
+  .btn-primary:hover { background: #1557b0; }
+  .btn-primary:disabled { background: #a0c4ff; cursor: not-allowed; }
+
+  .btn-success { background: #0f9d58; color: #fff; }
+  .btn-success:hover { background: #0b8043; }
+
+  .btn-danger { background: #e05555; color: #fff; }
+  .btn-danger:hover { background: #c23d3d; }
+
+  .btn-outline { background: #fff; color: #555; border: 1px solid #ddd; }
+  .btn-outline:hover { background: #f5f5f5; }
+
+  .save-hint {
+    margin-top: 12px; padding: 10px 14px;
+    background: #e8f5e9; border-radius: 8px; font-size: 13px; color: #2e7d32;
+  }
+
+  /* Admin Login */
+  .login-overlay {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    min-height: 300px;
+  }
+
+  .login-box {
+    background: #fff;
+    border-radius: 12px;
+    padding: 36px 32px 32px;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.08);
+    width: 100%;
+    max-width: 380px;
+    text-align: center;
+  }
+
+  .login-box .lock-icon {
+    font-size: 40px;
+    margin-bottom: 12px;
+  }
+
+  .login-box h3 {
+    font-size: 18px;
+    color: #333;
+    margin-bottom: 4px;
+  }
+
+  .login-box .login-hint {
+    font-size: 13px;
+    color: #999;
+    margin-bottom: 24px;
+  }
+
+  .login-field {
+    width: 100%;
+    padding: 12px 14px;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    margin-bottom: 12px;
+  }
+
+  .login-field:focus { border-color: #1a73e8; }
+
+  .login-error {
+    color: #e05555;
+    font-size: 13px;
+    margin-top: 8px;
+    display: none;
+  }
+
+  .admin-content { display: none; }
+
+  /* Toast */
+  .toast {
+    position: fixed; top: 24px; right: 24px;
+    padding: 14px 24px; border-radius: 8px; color: #fff;
+    font-size: 14px; z-index: 1000;
+    opacity: 0; transform: translateY(-10px);
+    transition: all 0.3s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.success { background: #0f9d58; }
+  .toast.error { background: #e05555; }
+  .toast.info { background: #1a73e8; }
+
+  .sync-hint {
+    font-size: 12px; color: #0f9d58; margin-top: 4px; display: flex; align-items: center; gap: 4px;
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .header h1 { font-size: 26px; }
+    .container { padding: 12px 8px; }
+    .search-section, .result-section, .map-section,
+    .admin-card { padding: 14px; }
+    .seat-cell { font-size: 10px; padding: 3px 2px; min-height: 32px; }
+    .result-item { flex-direction: column; align-items: flex-start; gap: 4px; }
+    .map-title { flex-direction: column; align-items: flex-start; }
+    .map-title .map-legend { margin-left: 0; }
+    .actions { flex-direction: column; }
+    .btn { width: 100%; text-align: center; }
+  }
+</style>
+<script src="https://beacon.cdn.qq.com/sdk/4.5.9/beacon_web.min.js"></script>
+<script>
+(function(){
+  try{
+    var beacon=new BeaconAction({
+      appkey:'0WEB06U85YBSLJNL',
+      versionCode:'1.0.0',
+      channelID:'share',
+      delay:1000,
+      sessionDuration:30*60*1000,
+      isOversea:false,
+      needReportRqdEvent:false
+    });
+    beacon.onDirectUserAction('preview_page_view',{
+      'url':location.href,
+      'referrer':document.referrer,
+      'title':document.title,
+      'sandbox_id':'a04206a7ecf647deb4af5d3d0b4a1f3d'
+    });
+  }catch(e){}
+})();
+</script></head>
+<body>
+
+<!-- ====== Header ====== -->
+<div class="header">
+  <h1>座位查询系统</h1>
+  <div class="subtitle">长三角（安徽）资本市场学院</div>
+</div>
+
+<!-- ====== Tab Navigation ====== -->
+<div class="tab-nav">
+  <button class="tab-btn active" onclick="switchTab('query')">座位查询</button>
+  <button class="tab-btn" onclick="switchTab('admin')">数据管理</button>
+</div>
+
+<!-- ====== Query Tab ====== -->
+<div class="tab-content active" id="tabQuery">
+  <div class="container">
+    <!-- Search -->
+    <div class="search-section">
+      <div class="search-input-wrap">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.35-4.35"></path></svg>
+        <input type="text" id="searchInput" placeholder="输入姓名或单位名称搜索座位…" autofocus="">
+      </div>
+      <div class="search-stats" id="searchStats">共 0 个座位可查询 （默认内置数据）</div>
+    </div>
+
+    <!-- Result -->
+    <div class="result-section">
+      <div class="result-empty" id="resultEmpty">
+        <div class="icon-big">🔍</div>
+        <div>输入关键字开始查询座位</div>
+      </div>
+      <div id="resultContent" style="display:none;">
+        <div class="result-title">找到 <span id="resultCount">0</span> 个结果</div>
+        <ul class="result-list" id="resultList"></ul>
+      </div>
+    </div>
+
+    <!-- Seat Map -->
+    <div class="map-section">
+      <div class="map-title">
+        <span>座位分布图</span>
+        <span class="map-legend">
+          <span class="map-legend-item"><span class="legend-dot highlight"></span> 选中座位</span>
+          <span class="map-legend-item"><span class="legend-dot normal"></span> 普通座位</span>
+        </span>
+      </div>
+      <div id="seatMapContainer"><div class="seat-grid"><div class="corner">排/列</div></div></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ====== Admin Tab ====== -->
+<div class="tab-content" id="tabAdmin">
+  <div class="container">
+    <!-- Login Screen -->
+    <div class="login-overlay" id="adminLogin" style="display: none;">
+      <div class="login-box">
+        <div class="lock-icon">🔒</div>
+        <h3>管理员登录</h3>
+        <div class="login-hint">请输入管理员账号和密码以管理座位数据</div>
+        <input class="login-field" type="text" id="loginUser" placeholder="管理员账号" autocomplete="off">
+        <input class="login-field" type="password" id="loginPass" placeholder="密码" autocomplete="off">
+        <button class="btn btn-primary" style="width:100%;" onclick="handleLogin()">登 录</button>
+        <div class="login-error" id="loginError" style="display: none;">账号或密码错误，请重试</div>
+      </div>
+    </div>
+
+    <!-- Admin Content (hidden until login) -->
+    <div class="admin-content" id="adminContent" style="display: block;">
+    <!-- Status -->
+    <div class="admin-card">
+      <div class="admin-card-title">
+        <span>数据状态</span>
+        <span style="margin-left:auto;font-size:12px;font-weight:400;">
+          admin
+          <a href="javascript:void(0)" onclick="adminLogout()" style="color:#e05555;text-decoration:none;margin-left:8px;">退出</a>
+        </span>
+      </div>
+      <div class="status-bar" id="statusBar">
+        <span class="status-item" id="statusData"><span class="status-dot ready"></span>当前数据：<strong>管理后台已更新</strong></span>
+        <span class="status-item">座位总数：<strong id="totalSeats">142</strong></span>
+        <span class="status-item">行数：<strong id="totalRows">10</strong></span>
+        <span class="status-item">列数：<strong id="totalCols">15</strong></span>
+      </div>
+    </div>
+
+    <!-- Upload -->
+    <div class="admin-card">
+      <div class="admin-card-title">上传座位图</div>
+      <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+        <div class="icon">📄</div>
+        <p>点击或拖拽 Excel 文件到此处</p>
+        <div class="hint">支持 .xlsx / .xls 格式，第一行为列标题，第一列为行标题</div>
+        <input type="file" id="fileInput" accept=".xlsx,.xls">
+      </div>
+    </div>
+
+    <!-- Preview -->
+    <div class="admin-card">
+      <div class="admin-card-title">
+        <span>数据预览</span>
+        <span class="badge" id="previewBadge">10行 x 15列，共 142 个座位</span>
+      </div>
+      <div id="fileInfo" style="display: block;"><div class="file-info"><div><div class="filename">座位图.xlsx</div><div class="file-detail">10 排，15 列，共 142 个座位</div></div><button class="remove-btn" onclick="clearFile()">移除</button></div></div>
+      <div class="preview-wrap" id="previewWrap"><table class="preview-table"><thead><tr><th></th><th>第一列</th><th>第二列</th><th>第三列</th><th>第四列</th><th>第五列</th><th>第六列</th><th>第七列</th><th>第八列</th><th>第九列</th><th>第十列</th><th>第十一列</th><th>第十二列</th><th>第十三列</th><th>第十四列</th><th>第十五列</th></tr></thead><tbody><tr><td>第一排</td><td class="">主持人</td><td class="">潜山市人民政府</td><td class="">怀宁县人民政府</td><td class="">桐城市人民政府</td><td class="">省工信厅张咏</td><td class="">李四</td><td class="">省工信厅孙岩</td><td class="">章洪海</td><td class="">罗文杉</td><td class="">宋军</td><td class="">王五</td><td class="">老六</td><td class="">田三</td><td class="">岳西县人民政府</td><td class="">太湖县人民政府</td></tr><tr><td>第二排</td><td class="">宿松县人民政府</td><td class="">迎江区人民政府</td><td class="">大观区人民政府</td><td class="">宜秀区人民政府</td><td class="">经开区管委会</td><td class="">高新区管委会</td><td class="">市工信局</td><td class="">市发展改革委</td><td class="">市科技局</td><td class="">市财政局</td><td class="">市人力资源和社会保障局</td><td class="">市生态环境局</td><td class="">市农业农村局</td><td class="">市商务局</td><td class="">市文化和旅游局</td></tr><tr><td>第三排</td><td class="">市国资委</td><td class="">市司法局</td><td class="">市市场监管局</td><td class="">市医保局</td><td class="">市企服中心</td><td class="">市税务局</td><td class="">安庆金融监管分局</td><td class="">人行安庆市分行</td><td class="">桐城市工信局</td><td class="">桐城市企服中心</td><td class="">桐城市发改委</td><td class="">桐城市财政局</td><td class="">桐城市金融监管支局</td><td class="">怀宁县企服中心</td><td class="">怀宁县发改委</td></tr><tr><td>第四排</td><td class="">怀宁县工信局</td><td class="">怀宁县金融监管支局</td><td class="">潜山市工信局</td><td class="">潜山市企服中心</td><td class="">潜山市发改委</td><td class="">潜山市财政局</td><td class="">潜山市金融监管支局</td><td class="">岳西县发改委</td><td class="">岳西县工信局</td><td class="">岳西县财政局</td><td class="">岳西县企服中心</td><td class="">岳西县金融监管支局</td><td class="">太湖县财政局</td><td class="">太湖县企服中心</td><td class="">太湖县工信局</td></tr><tr><td>第五排</td><td class="">太湖县金融监管支局</td><td class="">望江县工信局</td><td class="">望江县财政局</td><td class="">望江县发改委</td><td class="">望江县企服中心</td><td class="">望江县金融监管支局</td><td class="">宿松县财政局</td><td class="">宿松县发改委</td><td class="">宿松县企服中心</td><td class="">宿松县金融监管支局</td><td class="">宿松县工信局</td><td class="">迎江区发改委</td><td class="">迎江区工信局</td><td class="">迎江区财政局</td><td class="">迎江区企服中心</td></tr><tr><td>第六排</td><td class="">大观区财政局</td><td class="">大观区企服中心</td><td class="">大观区发改委</td><td class="">宜秀区财政局</td><td class="">宜秀区企服中心</td><td class="">宜秀区工信局</td><td class="">宜秀区发改委</td><td class="">经开区财政局</td><td class="">经开区企服中心</td><td class="">经开区经发局</td><td class="">经开区经发局</td><td class="">高新区经发局</td><td class="">高新区经发局</td><td class="">高新区财政局</td><td class="">高新区企服中心</td></tr><tr><td>第七排</td><td class="">安桐城乡发展</td><td class="">文都控股</td><td class="">桐城经开区建投</td><td class="">永驰婴童</td><td class="">怀宁县国资经营</td><td class="">怀宁县中小企业融资</td><td class="">永安投资</td><td class="">永宁投资</td><td class="">欣盛新材料</td><td class="">孺子牛轴承</td><td class="">天柱山文旅控股</td><td class="">开源资产</td><td class="">潜润资本</td><td class="">腾岳控股</td><td class="">荣岳产投</td></tr><tr><td>第八排</td><td class="">经久控股</td><td class="">赛迈特光电</td><td class="">深联光电</td><td class="">新星家具</td><td class="">熙湖产投</td><td class="">瑞恒电子</td><td class="">望江县城建投</td><td class="">中望控股</td><td class="">望江县融资担保</td><td class="">新望集团</td><td class="">金松控股</td><td class="">龙腾建设</td><td class="">宜松建设</td><td class="">江田环卫</td><td class="">森淼实业</td></tr><tr><td>第九排</td><td class="">永强农业</td><td class="">博信达建材</td><td class="">光泰集团</td><td class="">湖滨集团</td><td class="">尤品新材料</td><td class="">衡川新能源</td><td class="">鑫桥融资担保</td><td class="">中城投资</td><td class="">文苑创业</td><td class="">鑫时代产业</td><td class="">国孚环境</td><td class="">宇顺高科</td><td class="">嘉欣医疗</td><td class="">金隆园食品</td><td class="">白泽湖建筑</td></tr><tr><td>第十排</td><td class="">新富新能源</td><td class="">高新技术产业</td><td class="">高新投资控股</td><td class="">同安控股</td><td class="">金融控股</td><td class="">交通控股</td><td class="">市直有关单位</td><td class="empty-cell">-</td><td class="empty-cell">-</td><td class="empty-cell">-</td><td class="empty-cell">-</td><td class="empty-cell">-</td><td class="empty-cell">-</td><td class="empty-cell">-</td><td class="empty-cell">-</td></tr></tbody></table></div>
+      <div class="actions" id="actionBtns" style="display: flex;">
+        <button class="btn btn-success" id="saveBtn" onclick="saveData()">保存到查询系统</button>
+        <button class="btn btn-outline" onclick="switchTab('query')">切换到查询页查看效果</button>
+        <button class="btn btn-danger" id="resetBtn" onclick="resetToDefault()">清空所有数据</button>
+      </div>
+      <div id="saveHint" style="display: block;"><div>✅ 数据已保存到本地！<strong>座位查询</strong>页面已自动同步更新。</div><div class="sync-tip">如需同步到线上让所有人可见，请将 HTML 文件发给助手部署，或直接在对话中说 <strong>"同步"</strong></div><div style="margin-top:10px;"><a class="btn btn-primary" href="javascript:void(0)" onclick="exportSyncFile()" style="display:inline-block;padding:8px 20px;font-size:13px;text-decoration:none;">导出含数据的 HTML 文件</a></div></div>
+    </div>
+  </div>
+</div> <!-- .admin-content -->
+</div> <!-- #tabAdmin -->
+
+<!-- Toast -->
+<div class="toast success" id="toast">✅ 座位数据已保存！</div>
+
+<script>
+// ====== Default seat data (empty - no initial seats) ======
+const defaultSeatData = [{"name":"主持人","row":1,"rowLabel":"第一排","col":1,"colLabel":"第一列"},{"name":"潜山市人民政府","row":1,"rowLabel":"第一排","col":2,"colLabel":"第二列"},{"name":"怀宁县人民政府","row":1,"rowLabel":"第一排","col":3,"colLabel":"第三列"},{"name":"桐城市人民政府","row":1,"rowLabel":"第一排","col":4,"colLabel":"第四列"},{"name":"省工信厅张咏","row":1,"rowLabel":"第一排","col":5,"colLabel":"第五列"},{"name":"李四","row":1,"rowLabel":"第一排","col":6,"colLabel":"第六列"},{"name":"省工信厅孙岩","row":1,"rowLabel":"第一排","col":7,"colLabel":"第七列"},{"name":"章洪海","row":1,"rowLabel":"第一排","col":8,"colLabel":"第八列"},{"name":"罗文杉","row":1,"rowLabel":"第一排","col":9,"colLabel":"第九列"},{"name":"宋军","row":1,"rowLabel":"第一排","col":10,"colLabel":"第十列"},{"name":"王五","row":1,"rowLabel":"第一排","col":11,"colLabel":"第十一列"},{"name":"老六","row":1,"rowLabel":"第一排","col":12,"colLabel":"第十二列"},{"name":"田三","row":1,"rowLabel":"第一排","col":13,"colLabel":"第十三列"},{"name":"岳西县人民政府","row":1,"rowLabel":"第一排","col":14,"colLabel":"第十四列"},{"name":"太湖县人民政府","row":1,"rowLabel":"第一排","col":15,"colLabel":"第十五列"},{"name":"宿松县人民政府","row":2,"rowLabel":"第二排","col":1,"colLabel":"第一列"},{"name":"迎江区人民政府","row":2,"rowLabel":"第二排","col":2,"colLabel":"第二列"},{"name":"大观区人民政府","row":2,"rowLabel":"第二排","col":3,"colLabel":"第三列"},{"name":"宜秀区人民政府","row":2,"rowLabel":"第二排","col":4,"colLabel":"第四列"},{"name":"经开区管委会","row":2,"rowLabel":"第二排","col":5,"colLabel":"第五列"},{"name":"高新区管委会","row":2,"rowLabel":"第二排","col":6,"colLabel":"第六列"},{"name":"市工信局","row":2,"rowLabel":"第二排","col":7,"colLabel":"第七列"},{"name":"市发展改革委","row":2,"rowLabel":"第二排","col":8,"colLabel":"第八列"},{"name":"市科技局","row":2,"rowLabel":"第二排","col":9,"colLabel":"第九列"},{"name":"市财政局","row":2,"rowLabel":"第二排","col":10,"colLabel":"第十列"},{"name":"市人力资源和社会保障局","row":2,"rowLabel":"第二排","col":11,"colLabel":"第十一列"},{"name":"市生态环境局","row":2,"rowLabel":"第二排","col":12,"colLabel":"第十二列"},{"name":"市农业农村局","row":2,"rowLabel":"第二排","col":13,"colLabel":"第十三列"},{"name":"市商务局","row":2,"rowLabel":"第二排","col":14,"colLabel":"第十四列"},{"name":"市文化和旅游局","row":2,"rowLabel":"第二排","col":15,"colLabel":"第十五列"},{"name":"市国资委","row":3,"rowLabel":"第三排","col":1,"colLabel":"第一列"},{"name":"市司法局","row":3,"rowLabel":"第三排","col":2,"colLabel":"第二列"},{"name":"市市场监管局","row":3,"rowLabel":"第三排","col":3,"colLabel":"第三列"},{"name":"市医保局","row":3,"rowLabel":"第三排","col":4,"colLabel":"第四列"},{"name":"市企服中心","row":3,"rowLabel":"第三排","col":5,"colLabel":"第五列"},{"name":"市税务局","row":3,"rowLabel":"第三排","col":6,"colLabel":"第六列"},{"name":"安庆金融监管分局","row":3,"rowLabel":"第三排","col":7,"colLabel":"第七列"},{"name":"人行安庆市分行","row":3,"rowLabel":"第三排","col":8,"colLabel":"第八列"},{"name":"桐城市工信局","row":3,"rowLabel":"第三排","col":9,"colLabel":"第九列"},{"name":"桐城市企服中心","row":3,"rowLabel":"第三排","col":10,"colLabel":"第十列"},{"name":"桐城市发改委","row":3,"rowLabel":"第三排","col":11,"colLabel":"第十一列"},{"name":"桐城市财政局","row":3,"rowLabel":"第三排","col":12,"colLabel":"第十二列"},{"name":"桐城市金融监管支局","row":3,"rowLabel":"第三排","col":13,"colLabel":"第十三列"},{"name":"怀宁县企服中心","row":3,"rowLabel":"第三排","col":14,"colLabel":"第十四列"},{"name":"怀宁县发改委","row":3,"rowLabel":"第三排","col":15,"colLabel":"第十五列"},{"name":"怀宁县工信局","row":4,"rowLabel":"第四排","col":1,"colLabel":"第一列"},{"name":"怀宁县金融监管支局","row":4,"rowLabel":"第四排","col":2,"colLabel":"第二列"},{"name":"潜山市工信局","row":4,"rowLabel":"第四排","col":3,"colLabel":"第三列"},{"name":"潜山市企服中心","row":4,"rowLabel":"第四排","col":4,"colLabel":"第四列"},{"name":"潜山市发改委","row":4,"rowLabel":"第四排","col":5,"colLabel":"第五列"},{"name":"潜山市财政局","row":4,"rowLabel":"第四排","col":6,"colLabel":"第六列"},{"name":"潜山市金融监管支局","row":4,"rowLabel":"第四排","col":7,"colLabel":"第七列"},{"name":"岳西县发改委","row":4,"rowLabel":"第四排","col":8,"colLabel":"第八列"},{"name":"岳西县工信局","row":4,"rowLabel":"第四排","col":9,"colLabel":"第九列"},{"name":"岳西县财政局","row":4,"rowLabel":"第四排","col":10,"colLabel":"第十列"},{"name":"岳西县企服中心","row":4,"rowLabel":"第四排","col":11,"colLabel":"第十一列"},{"name":"岳西县金融监管支局","row":4,"rowLabel":"第四排","col":12,"colLabel":"第十二列"},{"name":"太湖县财政局","row":4,"rowLabel":"第四排","col":13,"colLabel":"第十三列"},{"name":"太湖县企服中心","row":4,"rowLabel":"第四排","col":14,"colLabel":"第十四列"},{"name":"太湖县工信局","row":4,"rowLabel":"第四排","col":15,"colLabel":"第十五列"},{"name":"太湖县金融监管支局","row":5,"rowLabel":"第五排","col":1,"colLabel":"第一列"},{"name":"望江县工信局","row":5,"rowLabel":"第五排","col":2,"colLabel":"第二列"},{"name":"望江县财政局","row":5,"rowLabel":"第五排","col":3,"colLabel":"第三列"},{"name":"望江县发改委","row":5,"rowLabel":"第五排","col":4,"colLabel":"第四列"},{"name":"望江县企服中心","row":5,"rowLabel":"第五排","col":5,"colLabel":"第五列"},{"name":"望江县金融监管支局","row":5,"rowLabel":"第五排","col":6,"colLabel":"第六列"},{"name":"宿松县财政局","row":5,"rowLabel":"第五排","col":7,"colLabel":"第七列"},{"name":"宿松县发改委","row":5,"rowLabel":"第五排","col":8,"colLabel":"第八列"},{"name":"宿松县企服中心","row":5,"rowLabel":"第五排","col":9,"colLabel":"第九列"},{"name":"宿松县金融监管支局","row":5,"rowLabel":"第五排","col":10,"colLabel":"第十列"},{"name":"宿松县工信局","row":5,"rowLabel":"第五排","col":11,"colLabel":"第十一列"},{"name":"迎江区发改委","row":5,"rowLabel":"第五排","col":12,"colLabel":"第十二列"},{"name":"迎江区工信局","row":5,"rowLabel":"第五排","col":13,"colLabel":"第十三列"},{"name":"迎江区财政局","row":5,"rowLabel":"第五排","col":14,"colLabel":"第十四列"},{"name":"迎江区企服中心","row":5,"rowLabel":"第五排","col":15,"colLabel":"第十五列"},{"name":"大观区财政局","row":6,"rowLabel":"第六排","col":1,"colLabel":"第一列"},{"name":"大观区企服中心","row":6,"rowLabel":"第六排","col":2,"colLabel":"第二列"},{"name":"大观区发改委","row":6,"rowLabel":"第六排","col":3,"colLabel":"第三列"},{"name":"宜秀区财政局","row":6,"rowLabel":"第六排","col":4,"colLabel":"第四列"},{"name":"宜秀区企服中心","row":6,"rowLabel":"第六排","col":5,"colLabel":"第五列"},{"name":"宜秀区工信局","row":6,"rowLabel":"第六排","col":6,"colLabel":"第六列"},{"name":"宜秀区发改委","row":6,"rowLabel":"第六排","col":7,"colLabel":"第七列"},{"name":"经开区财政局","row":6,"rowLabel":"第六排","col":8,"colLabel":"第八列"},{"name":"经开区企服中心","row":6,"rowLabel":"第六排","col":9,"colLabel":"第九列"},{"name":"经开区经发局","row":6,"rowLabel":"第六排","col":10,"colLabel":"第十列"},{"name":"经开区经发局","row":6,"rowLabel":"第六排","col":11,"colLabel":"第十一列"},{"name":"高新区经发局","row":6,"rowLabel":"第六排","col":12,"colLabel":"第十二列"},{"name":"高新区经发局","row":6,"rowLabel":"第六排","col":13,"colLabel":"第十三列"},{"name":"高新区财政局","row":6,"rowLabel":"第六排","col":14,"colLabel":"第十四列"},{"name":"高新区企服中心","row":6,"rowLabel":"第六排","col":15,"colLabel":"第十五列"},{"name":"安桐城乡发展","row":7,"rowLabel":"第七排","col":1,"colLabel":"第一列"},{"name":"文都控股","row":7,"rowLabel":"第七排","col":2,"colLabel":"第二列"},{"name":"桐城经开区建投","row":7,"rowLabel":"第七排","col":3,"colLabel":"第三列"},{"name":"永驰婴童","row":7,"rowLabel":"第七排","col":4,"colLabel":"第四列"},{"name":"怀宁县国资经营","row":7,"rowLabel":"第七排","col":5,"colLabel":"第五列"},{"name":"怀宁县中小企业融资","row":7,"rowLabel":"第七排","col":6,"colLabel":"第六列"},{"name":"永安投资","row":7,"rowLabel":"第七排","col":7,"colLabel":"第七列"},{"name":"永宁投资","row":7,"rowLabel":"第七排","col":8,"colLabel":"第八列"},{"name":"欣盛新材料","row":7,"rowLabel":"第七排","col":9,"colLabel":"第九列"},{"name":"孺子牛轴承","row":7,"rowLabel":"第七排","col":10,"colLabel":"第十列"},{"name":"天柱山文旅控股","row":7,"rowLabel":"第七排","col":11,"colLabel":"第十一列"},{"name":"开源资产","row":7,"rowLabel":"第七排","col":12,"colLabel":"第十二列"},{"name":"潜润资本","row":7,"rowLabel":"第七排","col":13,"colLabel":"第十三列"},{"name":"腾岳控股","row":7,"rowLabel":"第七排","col":14,"colLabel":"第十四列"},{"name":"荣岳产投","row":7,"rowLabel":"第七排","col":15,"colLabel":"第十五列"},{"name":"经久控股","row":8,"rowLabel":"第八排","col":1,"colLabel":"第一列"},{"name":"赛迈特光电","row":8,"rowLabel":"第八排","col":2,"colLabel":"第二列"},{"name":"深联光电","row":8,"rowLabel":"第八排","col":3,"colLabel":"第三列"},{"name":"新星家具","row":8,"rowLabel":"第八排","col":4,"colLabel":"第四列"},{"name":"熙湖产投","row":8,"rowLabel":"第八排","col":5,"colLabel":"第五列"},{"name":"瑞恒电子","row":8,"rowLabel":"第八排","col":6,"colLabel":"第六列"},{"name":"望江县城建投","row":8,"rowLabel":"第八排","col":7,"colLabel":"第七列"},{"name":"中望控股","row":8,"rowLabel":"第八排","col":8,"colLabel":"第八列"},{"name":"望江县融资担保","row":8,"rowLabel":"第八排","col":9,"colLabel":"第九列"},{"name":"新望集团","row":8,"rowLabel":"第八排","col":10,"colLabel":"第十列"},{"name":"金松控股","row":8,"rowLabel":"第八排","col":11,"colLabel":"第十一列"},{"name":"龙腾建设","row":8,"rowLabel":"第八排","col":12,"colLabel":"第十二列"},{"name":"宜松建设","row":8,"rowLabel":"第八排","col":13,"colLabel":"第十三列"},{"name":"江田环卫","row":8,"rowLabel":"第八排","col":14,"colLabel":"第十四列"},{"name":"森淼实业","row":8,"rowLabel":"第八排","col":15,"colLabel":"第十五列"},{"name":"永强农业","row":9,"rowLabel":"第九排","col":1,"colLabel":"第一列"},{"name":"博信达建材","row":9,"rowLabel":"第九排","col":2,"colLabel":"第二列"},{"name":"光泰集团","row":9,"rowLabel":"第九排","col":3,"colLabel":"第三列"},{"name":"湖滨集团","row":9,"rowLabel":"第九排","col":4,"colLabel":"第四列"},{"name":"尤品新材料","row":9,"rowLabel":"第九排","col":5,"colLabel":"第五列"},{"name":"衡川新能源","row":9,"rowLabel":"第九排","col":6,"colLabel":"第六列"},{"name":"鑫桥融资担保","row":9,"rowLabel":"第九排","col":7,"colLabel":"第七列"},{"name":"中城投资","row":9,"rowLabel":"第九排","col":8,"colLabel":"第八列"},{"name":"文苑创业","row":9,"rowLabel":"第九排","col":9,"colLabel":"第九列"},{"name":"鑫时代产业","row":9,"rowLabel":"第九排","col":10,"colLabel":"第十列"},{"name":"国孚环境","row":9,"rowLabel":"第九排","col":11,"colLabel":"第十一列"},{"name":"宇顺高科","row":9,"rowLabel":"第九排","col":12,"colLabel":"第十二列"},{"name":"嘉欣医疗","row":9,"rowLabel":"第九排","col":13,"colLabel":"第十三列"},{"name":"金隆园食品","row":9,"rowLabel":"第九排","col":14,"colLabel":"第十四列"},{"name":"白泽湖建筑","row":9,"rowLabel":"第九排","col":15,"colLabel":"第十五列"},{"name":"新富新能源","row":10,"rowLabel":"第十排","col":1,"colLabel":"第一列"},{"name":"高新技术产业","row":10,"rowLabel":"第十排","col":2,"colLabel":"第二列"},{"name":"高新投资控股","row":10,"rowLabel":"第十排","col":3,"colLabel":"第三列"},{"name":"同安控股","row":10,"rowLabel":"第十排","col":4,"colLabel":"第四列"},{"name":"金融控股","row":10,"rowLabel":"第十排","col":5,"colLabel":"第五列"},{"name":"交通控股","row":10,"rowLabel":"第十排","col":6,"colLabel":"第六列"},{"name":"市直有关单位","row":10,"rowLabel":"第十排","col":7,"colLabel":"第七列"}];
+const defaultRowLabels = ["第一排","第二排","第三排","第四排","第五排","第六排","第七排","第八排","第九排","第十排"];
+const defaultColLabels = ["第一列","第二列","第三列","第四列","第五列","第六列","第七列","第八列","第九列","第十列","第十一列","第十二列","第十三列","第十四列","第十五列"];
+
+// ====== Load data ======
+function loadSeatData() {
+  const stored = localStorage.getItem('seatMapData');
+  let result;
+  if (stored) {
+    try {
+      const parsed = JSON.parse(stored);
+      result = {
+        data: parsed.seats || defaultSeatData,
+        rowLabels: parsed.rowLabels || defaultRowLabels,
+        colLabels: parsed.colLabels || defaultColLabels
+      };
+    } catch (e) {
+      result = { data: defaultSeatData, rowLabels: defaultRowLabels, colLabels: defaultColLabels };
+    }
+  } else {
+    result = { data: defaultSeatData, rowLabels: defaultRowLabels, colLabels: defaultColLabels };
+  }
+  // Auto-derive labels from data if labels are missing but data exists
+  if (result.data.length > 0 && result.rowLabels.length === 0) {
+    const maxRow = Math.max(...result.data.map(s => s.row));
+    result.rowLabels = Array.from({length: maxRow}, (_, i) => `第${i+1}排`);
+  }
+  if (result.data.length > 0 && result.colLabels.length === 0) {
+    const maxCol = Math.max(...result.data.map(s => s.col));
+    result.colLabels = Array.from({length: maxCol}, (_, i) => `第${i+1}列`);
+  }
+  return result;
+}
+
+let seatMapState = loadSeatData();
+let seatData = seatMapState.data;
+let rowLabels = seatMapState.rowLabels;
+let colLabels = seatMapState.colLabels;
+let maxRows = rowLabels.length;
+let maxCols = colLabels.length;
+
+function rebuildState() {
+  seatMapState = loadSeatData();
+  seatData = seatMapState.data;
+  rowLabels = seatMapState.rowLabels;
+  colLabels = seatMapState.colLabels;
+  maxRows = rowLabels.length;
+  maxCols = colLabels.length;
+
+  // Rebuild lookup and grid
+  lookup = {};
+  seatData.forEach(s => { lookup[s.name] = s; });
+  grid = {};
+  seatData.forEach(s => {
+    if (!grid[s.row]) grid[s.row] = {};
+    grid[s.row][s.col] = s.name;
+  });
+}
+
+function rebuildFromData(data) {
+  seatData = data.seats;
+  rowLabels = data.rowLabels;
+  colLabels = data.colLabels;
+  maxRows = rowLabels.length;
+  maxCols = colLabels.length;
+  lookup = {};
+  seatData.forEach(s => { lookup[s.name] = s; });
+  grid = {};
+  seatData.forEach(s => {
+    if (!grid[s.row]) grid[s.row] = {};
+    grid[s.row][s.col] = s.name;
+  });
+}
+
+let lookup = {};
+let grid = {};
+seatData.forEach(s => { lookup[s.name] = s; });
+seatData.forEach(s => {
+  if (!grid[s.row]) grid[s.row] = {};
+  grid[s.row][s.col] = s.name;
+});
+
+// ====== Toast ======
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast ' + type;
+  setTimeout(() => t.classList.add('show'), 10);
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ====== Tab switching ======
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+  if (tab === 'query') {
+    document.querySelector('.tab-btn:first-child').classList.add('active');
+    document.getElementById('tabQuery').classList.add('active');
+    refreshQuery();
+  } else {
+    document.querySelector('.tab-btn:last-child').classList.add('active');
+    document.getElementById('tabAdmin').classList.add('active');
+
+    // Check admin login
+    if (sessionStorage.getItem('seatAdminLoggedIn') === 'true') {
+      document.getElementById('adminLogin').style.display = 'none';
+      document.getElementById('adminContent').style.display = 'block';
+    } else {
+      document.getElementById('adminLogin').style.display = 'flex';
+      document.getElementById('adminContent').style.display = 'none';
+      document.getElementById('loginUser').value = '';
+      document.getElementById('loginPass').value = '';
+      document.getElementById('loginError').style.display = 'none';
+    }
+    updateAdminStatus();
+  }
+}
+
+// ====== Admin Login ======
+function handleLogin() {
+  const user = document.getElementById('loginUser').value.trim();
+  const pass = document.getElementById('loginPass').value;
+  if (user === 'admin' && pass === 'csjahzbscxy') {
+    sessionStorage.setItem('seatAdminLoggedIn', 'true');
+    document.getElementById('adminLogin').style.display = 'none';
+    document.getElementById('adminContent').style.display = 'block';
+    document.getElementById('loginError').style.display = 'none';
+  } else {
+    document.getElementById('loginError').style.display = 'block';
+  }
+}
+
+// ====== Admin Logout ======
+function adminLogout() {
+  sessionStorage.removeItem('seatAdminLoggedIn');
+  document.getElementById('adminLogin').style.display = 'flex';
+  document.getElementById('adminContent').style.display = 'none';
+  document.getElementById('loginUser').value = '';
+  document.getElementById('loginPass').value = '';
+  document.getElementById('loginError').style.display = 'none';
+}
+
+// Enter key support for login
+document.addEventListener('DOMContentLoaded', function() {
+  document.getElementById('loginPass').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') handleLogin();
+  });
+  document.getElementById('loginUser').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') handleLogin();
+  });
+});
+
+// ====== Query Functions ======
+function fuzzyMatch(text, query) {
+  if (!query) return true;
+  const lowerText = text.toLowerCase();
+  const lowerQuery = query.toLowerCase();
+  if (lowerText.includes(lowerQuery)) return true;
+  let qi = 0;
+  for (let i = 0; i < lowerText.length && qi < lowerQuery.length; i++) {
+    if (lowerText[i] === lowerQuery[qi]) qi++;
+  }
+  return qi === lowerQuery.length;
+}
+
+function highlightText(text, query) {
+  if (!query) return text;
+  const idx = text.toLowerCase().indexOf(query.toLowerCase());
+  if (idx === -1) return text;
+  return text.slice(0, idx) + '<mark>' + text.slice(idx, idx + query.length) + '</mark>' + text.slice(idx + query.length);
+}
+
+function refreshQuery() {
+  const statsEl = document.getElementById('searchStats');
+  const sourceHint = localStorage.getItem('seatMapData') ? '（已加载管理后台数据）' : '（默认内置数据）';
+  statsEl.textContent = `共 ${seatData.length} 个座位可查询 ${sourceHint}`;
+  renderSeatMap(null);
+}
+
+const searchInput = document.getElementById('searchInput');
+const resultEmpty = document.getElementById('resultEmpty');
+const resultContent = document.getElementById('resultContent');
+const resultCount = document.getElementById('resultCount');
+const resultList = document.getElementById('resultList');
+const seatMapContainer = document.getElementById('seatMapContainer');
+
+let activeResultIdx = -1;
+
+function doSearch() {
+  const query = searchInput.value.trim();
+  if (!query) {
+    resultEmpty.style.display = 'block';
+    resultEmpty.innerHTML = '<div class="icon-big">&#x1F50D;</div><div>输入关键字开始查询座位</div>';
+    resultContent.style.display = 'none';
+    renderSeatMap(null);
+    activeResultIdx = -1;
+    return;
+  }
+
+  const results = seatData.filter(s => fuzzyMatch(s.name, query));
+  results.sort((a, b) => {
+    const aExact = a.name.toLowerCase() === query.toLowerCase() ? 0 : 1;
+    const bExact = b.name.toLowerCase() === query.toLowerCase() ? 0 : 1;
+    if (aExact !== bExact) return aExact - bExact;
+    const aStarts = a.name.toLowerCase().startsWith(query.toLowerCase()) ? 0 : 1;
+    const bStarts = b.name.toLowerCase().startsWith(query.toLowerCase()) ? 0 : 1;
+    if (aStarts !== bStarts) return aStarts - bStarts;
+    return a.row - b.row || a.col - b.col;
+  });
+
+  if (results.length === 0) {
+    resultEmpty.style.display = 'block';
+    resultEmpty.innerHTML = '<div class="icon-big">&#x1F50D;</div><div>未找到与 "<strong>' + query + '</strong>" 匹配的座位</div>';
+    resultContent.style.display = 'none';
+    renderSeatMap(null);
+    activeResultIdx = -1;
+    return;
+  }
+
+  resultEmpty.style.display = 'none';
+  resultContent.style.display = 'block';
+  resultCount.textContent = results.length;
+
+  resultList.innerHTML = results.map((s, idx) =>
+    '<li class="result-item" data-idx="' + idx + '" data-row="' + s.row + '" data-col="' + s.col + '" onclick="selectResult(' + idx + ', ' + s.row + ', ' + s.col + ')">' +
+      '<span class="result-name">' + highlightText(s.name, query) + '</span>' +
+      '<span class="result-pos"><span class="badge">' + s.rowLabel + ' · ' + s.colLabel + '</span></span>' +
+    '</li>'
+  ).join('');
+
+  selectResult(0, results[0].row, results[0].col);
+}
+
+let searchTimeout;
+searchInput.addEventListener('input', () => {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(doSearch, 100);
+});
+
+function selectResult(idx, row, col) {
+  activeResultIdx = idx;
+  document.querySelectorAll('.result-item').forEach(el => el.classList.remove('active'));
+  const item = document.querySelector('.result-item[data-idx="' + idx + '"]');
+  if (item) {
+    item.classList.add('active');
+    item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  renderSeatMap({ row, col });
+}
+
+function renderSeatMap(selected) {
+  const el = document.createElement('div');
+  el.className = 'seat-grid';
+  el.style.gridTemplateColumns = '40px repeat(' + maxCols + ', 1fr)';
+
+  const corner = document.createElement('div');
+  corner.className = 'corner';
+  corner.textContent = '排/列';
+  el.appendChild(corner);
+
+  for (let c = 1; c <= maxCols; c++) {
+    const h = document.createElement('div');
+    h.className = 'col-header';
+    h.textContent = c;
+    el.appendChild(h);
+  }
+
+  for (let r = 1; r <= maxRows; r++) {
+    const rh = document.createElement('div');
+    rh.className = 'row-header';
+    rh.textContent = r;
+    el.appendChild(rh);
+
+    for (let c = 1; c <= maxCols; c++) {
+      const name = grid[r]?.[c] || '';
+      const cell = document.createElement('div');
+      const classes = ['seat-cell'];
+      if (!name) classes.push('empty');
+      if (selected && selected.row === r && selected.col === c) classes.push('highlight');
+      cell.className = classes.join(' ');
+      cell.title = name || '';
+      cell.textContent = name || '';
+      el.appendChild(cell);
+    }
+  }
+
+  seatMapContainer.innerHTML = '';
+  seatMapContainer.appendChild(el);
+}
+
+// ====== Admin Functions ======
+let currentFileName = '';
+let currentData = null;
+let previewData = null;
+
+function updateAdminStatus() {
+  const stored = localStorage.getItem('seatMapData');
+  const statusData = document.getElementById('statusData');
+  const totalSeats = document.getElementById('totalSeats');
+  const totalRows = document.getElementById('totalRows');
+  const totalCols = document.getElementById('totalCols');
+
+  if (stored) {
+    try {
+      const parsed = JSON.parse(stored);
+      statusData.innerHTML = '<span class="status-dot ready"></span>当前数据：<strong>管理后台已更新</strong>';
+      totalSeats.textContent = parsed.seats ? parsed.seats.length : 0;
+      totalRows.textContent = parsed.rowLabels ? parsed.rowLabels.length : 0;
+      totalCols.textContent = parsed.colLabels ? parsed.colLabels.length : 0;
+    } catch (e) {
+      statusData.innerHTML = '<span class="status-dot empty"></span>当前数据：<strong>默认内置数据</strong>';
+    }
+  } else {
+    statusData.innerHTML = '<span class="status-dot empty"></span>当前数据：<strong>默认内置数据</strong>';
+    totalSeats.textContent = '-';
+    totalRows.textContent = '-';
+    totalCols.textContent = '-';
+  }
+}
+
+// Drag & Drop
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+});
+document.getElementById('fileInput').addEventListener('change', e => {
+  if (e.target.files.length > 0) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+  if (!file.name.match(/\.xlsx?$/i)) {
+    showToast('请上传 .xlsx 或 .xls 格式的 Excel 文件', 'error');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const workbook = XLSX.read(data, { type: 'array' });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+      if (jsonData.length < 2) {
+        showToast('Excel 文件至少需要 2 行数据', 'error');
+        return;
+      }
+      currentFileName = file.name;
+      previewData = jsonData;
+      renderPreview(jsonData);
+      showToast('已读取 ' + file.name, 'success');
+    } catch (err) {
+      showToast('文件解析失败：' + err.message, 'error');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function renderPreview(jsonData) {
+  const colCnt = jsonData[0].length - 1;
+  const rowCnt = jsonData.length - 1;
+  const seats = [];
+  const colLabels_arr = [];
+  const rowLabels_arr = [];
+
+  for (let c = 1; c <= colCnt; c++) {
+    colLabels_arr.push(jsonData[0][c] && jsonData[0][c].trim() ? jsonData[0][c].trim() : '第' + c + '列');
+  }
+  for (let r = 1; r <= rowCnt; r++) {
+    const row = jsonData[r];
+    const rowLabel = row && row[0] && row[0].trim() ? row[0].trim() : '第' + r + '排';
+    rowLabels_arr.push(rowLabel);
+    for (let c = 1; c <= colCnt; c++) {
+      const name = row && row[c] && row[c].trim() ? row[c].trim() : '';
+      if (name) seats.push({ name, row: r, rowLabel, col: c, colLabel: colLabels_arr[c - 1] });
+    }
+  }
+  currentData = { seats, rowLabels: rowLabels_arr, colLabels: colLabels_arr };
+
+  document.getElementById('previewBadge').textContent = rowCnt + '行 x ' + colCnt + '列，共 ' + seats.length + ' 个座位';
+
+  document.getElementById('fileInfo').style.display = 'block';
+  document.getElementById('fileInfo').innerHTML =
+    '<div class="file-info">' +
+      '<div><div class="filename">' + currentFileName + '</div><div class="file-detail">' + rowCnt + ' 排，' + colCnt + ' 列，共 ' + seats.length + ' 个座位</div></div>' +
+      '<button class="remove-btn" onclick="clearFile()">移除</button>' +
+    '</div>';
+
+  let html = '<table class="preview-table"><thead><tr><th></th>';
+  for (let c = 1; c <= colCnt; c++) {
+    html += '<th>' + colLabels_arr[c - 1] + '</th>';
+  }
+  html += '</tr></thead><tbody>';
+  for (let r = 0; r < rowCnt; r++) {
+    const row = jsonData[r + 1];
+    html += '<tr><td>' + rowLabels_arr[r] + '</td>';
+    for (let c = 1; c <= colCnt; c++) {
+      const val = row && row[c] && row[c].trim() ? row[c].trim() : '';
+      html += '<td class="' + (val ? '' : 'empty-cell') + '">' + (val || '-') + '</td>';
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  document.getElementById('previewWrap').innerHTML = html;
+
+  document.getElementById('actionBtns').style.display = 'flex';
+  document.getElementById('saveHint').style.display = 'none';
+  document.getElementById('saveBtn').disabled = false;
+}
+
+function clearFile() {
+  currentFileName = '';
+  currentData = null;
+  previewData = null;
+  document.getElementById('fileInput').value = '';
+  document.getElementById('previewBadge').textContent = '未上传文件';
+  document.getElementById('fileInfo').style.display = 'none';
+  document.getElementById('previewWrap').innerHTML = '<p style="color:#aaa;text-align:center;padding:24px 0;font-size:14px;">请上传 Excel 文件预览数据</p>';
+  document.getElementById('actionBtns').style.display = 'none';
+  document.getElementById('saveHint').style.display = 'none';
+}
+
+function saveData() {
+  if (!currentData) { showToast('请先上传 Excel 文件', 'error'); return; }
+  try {
+    localStorage.setItem('seatMapData', JSON.stringify(currentData));
+    // Immediately reload the state for the query tab
+    rebuildFromData(currentData);
+    showToast('✅ 座位数据已保存！', 'success');
+    document.getElementById('saveHint').style.display = 'block';
+    document.getElementById('saveHint').innerHTML =
+      '<div>✅ 数据已保存到本地！<strong>座位查询</strong>页面已自动同步更新。</div>' +
+      '<div class="sync-tip">' +
+        '如需同步到线上让所有人可见，请将 HTML 文件发给助手部署，或直接在对话中说 <strong>"同步"</strong>' +
+      '</div>' +
+      '<div style="margin-top:10px;"><a class="btn btn-primary" href="javascript:void(0)" onclick="exportSyncFile()" style="display:inline-block;padding:8px 20px;font-size:13px;text-decoration:none;">导出含数据的 HTML 文件</a></div>';
+    updateAdminStatus();
+  } catch (e) {
+    showToast('保存失败：' + e.message, 'error');
+  }
+}
+
+// ====== Export self-contained HTML file with embedded data ======
+function exportSyncFile() {
+  if (!currentData && !localStorage.getItem('seatMapData')) {
+    showToast('没有可导出的数据', 'error');
+    return;
+  }
+
+  const data = currentData || JSON.parse(localStorage.getItem('seatMapData'));
+  if (!data || !data.seats || data.seats.length === 0) {
+    showToast('没有座位数据可导出', 'error');
+    return;
+  }
+
+  // Read the current page HTML and inject the seat data
+  const html = document.documentElement.outerHTML;
+  const seatsJson = JSON.stringify(data.seats);
+  const rowLabelsJson = JSON.stringify(data.rowLabels);
+  const colLabelsJson = JSON.stringify(data.colLabels);
+
+  // Always force the query tab as default in exported file
+  let injectedHtml = html
+    .replace(
+      '<button class="tab-btn active" onclick="switchTab(\'admin\')">数据管理</button>',
+      '<button class="tab-btn" onclick="switchTab(\'admin\')">数据管理</button>'
+    )
+    .replace(
+      '<button class="tab-btn" onclick="switchTab(\'query\')">座位查询</button>',
+      '<button class="tab-btn active" onclick="switchTab(\'query\')">座位查询</button>'
+    )
+    .replace(
+      '<div class="tab-content active" id="tabAdmin">',
+      '<div class="tab-content" id="tabAdmin">'
+    )
+    .replace(
+      '<div class="tab-content" id="tabQuery">',
+      '<div class="tab-content active" id="tabQuery">'
+    );
+  // Embed seat data — robust replacement that works even if data already exists
+  function replaceDataVar(html, varName, newJson) {
+    const marker = varName + ' = ';
+    const start = html.indexOf(marker);
+    if (start === -1) return html;
+    const valStart = start + marker.length;
+    const valEnd = html.indexOf('];', valStart) + 2;
+    return html.substring(0, start) + marker + newJson + ';' + html.substring(valEnd);
+  }
+  injectedHtml = replaceDataVar(injectedHtml, 'const defaultSeatData', seatsJson);
+  injectedHtml = replaceDataVar(injectedHtml, 'const defaultRowLabels', rowLabelsJson);
+  injectedHtml = replaceDataVar(injectedHtml, 'const defaultColLabels', colLabelsJson);
+
+  const blob = new Blob([injectedHtml], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '座位系统_已同步.html';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('已导出含数据的 HTML 文件', 'success');
+}
+
+function resetToDefault() {
+  if (!confirm('确定要清空所有已上传的座位数据吗？此操作不可撤销。')) return;
+  localStorage.removeItem('seatMapData');
+  localStorage.removeItem('seatMapHtml');
+  clearFile();
+  rebuildFromData({ seats: [], rowLabels: [], colLabels: [] });
+  updateAdminStatus();
+  document.getElementById('saveHint').style.display = 'none';
+  // Also refresh query tab state
+  refreshQuery();
+  showToast('已清空所有座位数据', 'info');
+}
+
+// ====== Init ======
+refreshQuery();
+updateAdminStatus();
+</script>
+
+
+</body></html>
